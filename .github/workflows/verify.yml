@@ -1,0 +1,59 @@
+name: Verify
+
+# Decrypts a test export produced by the Etergis client's real encryption code
+# using the tool in this repository, which was written from the published
+# specification instead. Two implementations written separately, agreeing, is
+# what makes the recovery claim worth anything.
+#
+# It also catches the reverse problem. The test export is committed and stays
+# put, so if a change here ever stopped old data from opening, this fails.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  # Dependencies drift and Python releases; a tool nobody exercises rots
+  # quietly. Monthly is often enough to notice before someone needs it.
+  schedule:
+    - cron: "0 9 1 * *"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Recover the test export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest and newest Python worth supporting. Someone recovering
+        # data years from now is unlikely to be on the current release.
+        python-version: ["3.9", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # kyber-py covers ML-KEM-768 because GitHub's runners still ship
+      # OpenSSL 3.0, which has no post-quantum support. Without it the newer
+      # half of the format would silently go untested, which is the half
+      # every recent item uses.
+      - name: Install dependencies
+        run: python -m pip install --quiet cryptography argon2-cffi kyber-py
+
+      - name: Report which ML-KEM path is in use
+        run: |
+          openssl version
+          if openssl list -kem-algorithms 2>/dev/null | grep -q 'ML-KEM-768'; then
+            echo "OpenSSL provides ML-KEM-768."
+          else
+            echo "OpenSSL here predates ML-KEM; using the kyber-py fallback."
+          fi
+
+      - name: Verify
+        run: python3 verify_vector.py
