@@ -8,12 +8,13 @@ not require Etergis to still exist. That last part is the point.
 
 ## Open your export
 
-You need Python 3.9 or newer. Three commands:
+You need Python 3.9 or newer. Four commands:
 
 ```bash
-pip install cryptography argon2-cffi
 git clone https://github.com/DannyBCarrJr/etergis-recover.git
-python3 etergis-recover/etergis_recover.py your-export.json
+cd etergis-recover
+pip install cryptography argon2-cffi
+python3 etergis_recover.py /path/to/your-export.json
 ```
 
 It asks for your vault passphrase and prints what it finds.
@@ -22,11 +23,12 @@ If your export has attachments, or you would rather have files than screen
 output, point it at a folder:
 
 ```bash
-python3 etergis_recover.py your-export.json --out ./recovered
+python3 etergis_recover.py /path/to/your-export.json --out ./recovered
 ```
 
-That writes one folder per item, containing the note, any message left for
-your contact, and every attached file.
+That writes one folder per item, named for the item rather than its id.
+Inside each: `information.txt` with the contents, `message for your
+contact.txt` if you left one, and every attached file under its own name.
 
 ## What you need before you start
 
