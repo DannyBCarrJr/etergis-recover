@@ -81,6 +81,16 @@ def open_envelope(envelope_b64: str, passphrase: str) -> bytes:
     beyond the shared AAD. Both key envelopes (X25519 seed, ML-KEM secret
     key) use this same format under the same passphrase.
     """
+    if not envelope_b64:
+        # An account that never finished vault setup exports with no key
+        # envelope at all. Without this the base64 decoder raised a type
+        # error about NoneType, which tells the reader nothing about what
+        # went wrong or whether their passphrase was even the problem.
+        raise ValueError(
+            "this export contains no vault key, so there is nothing here to "
+            "unlock. That happens when the account never finished setting up "
+            "a vault, which also means it holds no encrypted information"
+        )
     env = json.loads(base64.b64decode(envelope_b64))
     if env.get("v") != 2:
         raise ValueError(f"unsupported envelope version: {env.get('v')!r}")
@@ -365,9 +375,15 @@ def main() -> int:
     except Exception as exc:
         # The overwhelmingly likely cause is a wrong passphrase: the tag
         # check on the key envelope is the first thing that fails.
-        print(f"Could not open your vault key: {exc}", file=sys.stderr)
-        print("If the passphrase is right, the export may be incomplete.",
-              file=sys.stderr)
+        # A wrong passphrase fails the envelope's tag check and stringifies
+        # to nothing useful, so say the likely cause out loud rather than
+        # printing an empty reason.
+        reason = str(exc).strip() or "the passphrase did not open it"
+        print(f"Could not open your vault key: {reason}", file=sys.stderr)
+        if "no vault key" not in reason:
+            print("Check the passphrase for a leading or trailing space, and "
+                  "for a capital letter your phone may have added.",
+                  file=sys.stderr)
         return 2
 
     for position, item in enumerate(recovered, start=1):
